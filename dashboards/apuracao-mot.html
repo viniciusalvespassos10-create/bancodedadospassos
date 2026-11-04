@@ -286,7 +286,7 @@
     body { padding: 1rem .75rem; }
   }
 </style>
-<script type="application/json" id="seedData">{"data":{"cliente":"","mes":"","ano":"","estoque":"","qtd_nf":"","valor_nf":"","taxa_exp":"1.60","taxa_seg":"0.08"},"updatedAt":"2026-09-04T18:17:32.899Z"}</script>
+<script type="application/json" id="seedData">{"data":{"cliente":"MOT COMERCIO E IMPORTAÇÃO LTDA","mes":"10","ano":"2026","estoque":"2078332.24","qtd_nf":"29","valor_nf":"190","taxa_exp":"1.60","taxa_seg":"0.08"},"updatedAt":"2026-11-04T14:09:31.177Z"}</script>
 <div class="dash">
 
   <div class="header">
@@ -483,25 +483,44 @@ async function construirHtmlComSeed(seedObj){
   const re = /(<script type="application\/json" id="seedData">)[\s\S]*?(<\/script>)/;
   return html.replace(re, `$1${payload}$2`);
 }
+// Publicar (capacidade "artifact") recarrega a página em toda visualização
+// aberta, inclusive nesta — por isso nunca dispara enquanto o usuário ainda
+// está com o foco em algum campo do formulário (senão uma publicação que
+// começou durante uma pausa pode voltar e sobrescrever o que ele digitou
+// logo depois, enquanto ela ainda estava em andamento).
+function formFocado(){
+  const el = document.activeElement;
+  return !!(el && FIELDS.includes(el.id));
+}
+
+let _publishInFlight=false, _publishPending=false;
 async function publicarAtualizacao(){
   if(!artifactAvailable) return;
+  if(formFocado()){ agendarPublicacao(); return; }
+  if(_publishInFlight){ _publishPending=true; return; }
+  _publishInFlight=true;
   try{
     const data={};
     FIELDS.forEach(id=>{data[id]=g(id).value;});
     const html = await construirHtmlComSeed({ data, updatedAt: new Date().toISOString() });
     await artifactNS.publish(html);
   }catch(e){}
+  finally{
+    _publishInFlight=false;
+    if(_publishPending){ _publishPending=false; agendarPublicacao(); }
+  }
 }
 
 let _publishTimer=null;
+function agendarPublicacao(){
+  clearTimeout(_publishTimer);
+  _publishTimer=setTimeout(publicarAtualizacao,1200);
+}
 function salvar(){
   const data={};
   FIELDS.forEach(id=>{data[id]=g(id).value;});
   localStorage.setItem('vp_dados',JSON.stringify(data));
-  if(artifactAvailable){
-    clearTimeout(_publishTimer);
-    _publishTimer=setTimeout(publicarAtualizacao,1200);
-  }
+  if(artifactAvailable) agendarPublicacao();
 }
 
 function carregar(){
