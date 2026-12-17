@@ -372,32 +372,8 @@ input.result-input{background:var(--surf3-light);font-weight:600;color:var(--acc
     </div>
   </div>
 
-  <!-- Serviços Extras no Dashboard -->
-  <div class="dcard" style="border-left:2px solid #a78bfa;margin-bottom:0" id="dash-extras-card">
-    <div class="dcard-head" style="display:flex;align-items:center;justify-content:space-between">
-      <div class="dcard-title">Serviços Extras</div>
-      <div style="display:flex;gap:8px;align-items:center" id="dash-extras-tabs-btns">
-        <button class="dash-sx-btn active" onclick="dashSxTab(0)" data-i="0">Horas Extras</button>
-        <button class="dash-sx-btn" onclick="dashSxTab(1)" data-i="1">Mão de Obra Terceira</button>
-        <button class="dash-sx-btn" onclick="dashSxTab(2)" data-i="2">Operação na Fábrica</button>
-        <button class="dash-sx-btn" onclick="dashSxTab(3)" data-i="3">Compras de Terceiros</button>
-      </div>
-    </div>
-    <div id="dash-extras-content" style="padding:0">
-      <div style="display:grid;grid-template-columns:1fr 120px 120px 130px;font-size:10px;font-weight:700;color:var(--txt3-dark);text-transform:uppercase;letter-spacing:.07em;padding:7px 14px;border-bottom:1px solid var(--brd-dark);background:var(--surf2-dark)">
-        <div>Descrição</div><div style="text-align:right">Qtd / Horas</div><div style="text-align:right">Valor Unit. R$</div><div style="text-align:right">Total R$</div>
-      </div>
-      <div id="dash-sx-rows" style="max-height:220px;overflow-y:auto"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 14px;border-top:1px solid var(--brd-dark);background:var(--surf2-dark)">
-        <span id="dash-sx-tab-label" style="font-size:11px;color:var(--txt3-dark)">—</span>
-        <span style="font-size:13px;font-weight:700;font-family:var(--mono);color:#c4b5fd">Total: <span id="dash-sx-tab-total">R$ 0,00</span></span>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:flex-end;align-items:center;padding:10px 14px;border-top:1px solid var(--brd-dark)">
-      <span style="font-size:11px;font-weight:700;color:var(--txt3-dark);text-transform:uppercase;letter-spacing:.07em;margin-right:12px">Total Serviços Extras</span>
-      <span id="dash-sx-grand" style="font-size:16px;font-weight:700;font-family:var(--mono);color:#a78bfa">R$ 0,00</span>
-    </div>
-  </div>
+  <!-- Serviços Extras no Dashboard: um card por categoria com lançamentos -->
+  <div id="dash-extras-container" style="display:flex;flex-direction:column;gap:12px;margin-bottom:0"></div>
 
 </div>
 
@@ -1220,17 +1196,9 @@ function renderDash(){
     statRow('Saldo c/ Rework',r.bag.saldo_rew)+
     statRow('Pico',r.bag.pico,true);
 
-  // Serviços Extras no Dashboard
+  // Serviços Extras no Dashboard — um card por categoria com lançamentos
   const SX_NAMES_DASH = ['Horas Extras','Mão de Obra Terceira','Operação na Fábrica','Compras de Terceiros'];
-  const sxGrandTotal = sxGrandForKpi;
-  document.getElementById('dash-sx-grand').textContent = fmtBRL(sxGrandTotal);
-  document.getElementById('dash-extras-card').style.display = sxGrandTotal > 0 ? 'block' : 'none';
-
-  // Renderiza aba ativa (padrão: primeira com dados, senão 0)
-  window._dashSxData = extras;
-  let defaultTab = extras.findIndex(t => t.length > 0 && t.some(r => (r.qtd||0)*(r.valor||0) > 0));
-  if(defaultTab < 0) defaultTab = 0;
-  dashSxTab(defaultTab);
+  renderExtrasCards(extras, SX_NAMES_DASH);
 
   // Adiciona extras nas barras
   extras.forEach((tab, i) => {
@@ -1246,30 +1214,42 @@ function renderDash(){
     </div>`).join('');
 }
 
-function dashSxTab(idx){
-  document.querySelectorAll('.dash-sx-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
-  const SX_NAMES_DASH = ['Horas Extras','Mão de Obra Terceira','Operação na Fábrica','Compras de Terceiros'];
-  const extras = window._dashSxData || [[],[],[],[]];
-  const rows = extras[idx] || [];
-  let tabTotal = 0;
-  const container = document.getElementById('dash-sx-rows');
-  if(!rows.length || !rows.some(r=>(r.qtd||0)*(r.valor||0)>0)){
-    container.innerHTML=`<div style="padding:14px;color:var(--txt3-dark);font-size:12px;text-align:center">Nenhum lançamento</div>`;
-  } else {
-    container.innerHTML = rows.filter(r=>r.desc||r.qtd||r.valor).map(row => {
-      const tot = (row.qtd||0)*(row.valor||0);
-      tabTotal += tot;
-      return `<div style="display:grid;grid-template-columns:1fr 120px 120px 130px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--brd-dark);font-size:12px">
-        <div style="color:var(--txt-dark)">${row.desc||'—'}</div>
-        <div style="text-align:right;font-family:var(--mono);color:var(--txt2-dark)">${(row.qtd||0).toLocaleString('pt-BR')}</div>
-        <div style="text-align:right;font-family:var(--mono);color:var(--txt2-dark)">${fmtBRL(row.valor||0)}</div>
-        <div style="text-align:right;font-family:var(--mono);font-weight:700;color:#c4b5fd">${fmtBRL(tot)}</div>
-      </div>`;
-    }).join('');
-    tabTotal = rows.reduce((s,r)=>s+(r.qtd||0)*(r.valor||0),0);
-  }
-  document.getElementById('dash-sx-tab-label').textContent = SX_NAMES_DASH[idx];
-  document.getElementById('dash-sx-tab-total').textContent = fmtBRL(tabTotal);
+function renderExtrasCards(extras, names){
+  const container = document.getElementById('dash-extras-container');
+  const cats = (extras||[]).map((rows,i)=>({
+    idx:i,
+    name:names[i],
+    rows:(rows||[]).filter(r=>r.desc||r.qtd||r.valor),
+    total:(rows||[]).reduce((s,r)=>s+(r.qtd||0)*(r.valor||0),0)
+  })).filter(c=>c.total>0 && c.rows.length);
+
+  if(!cats.length){ container.innerHTML=''; return; }
+
+  container.innerHTML = cats.map(c => `
+    <div class="dcard" style="border-left:2px solid #a78bfa">
+      <div class="dcard-head" style="display:flex;align-items:center;justify-content:space-between">
+        <div class="dcard-title">Serviços Extras</div>
+        <span class="dash-sx-btn active" style="pointer-events:none">${c.name}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 120px 120px 130px;font-size:10px;font-weight:700;color:var(--txt3-dark);text-transform:uppercase;letter-spacing:.07em;padding:7px 14px;border-bottom:1px solid var(--brd-dark);background:var(--surf2-dark)">
+        <div>Descrição</div><div style="text-align:right">Qtd / Horas</div><div style="text-align:right">Valor Unit. R$</div><div style="text-align:right">Total R$</div>
+      </div>
+      <div style="max-height:220px;overflow-y:auto">
+        ${c.rows.map(row => {
+          const tot = (row.qtd||0)*(row.valor||0);
+          return `<div style="display:grid;grid-template-columns:1fr 120px 120px 130px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--brd-dark);font-size:12px">
+            <div style="color:var(--txt-dark)">${row.desc||'—'}</div>
+            <div style="text-align:right;font-family:var(--mono);color:var(--txt2-dark)">${(row.qtd||0).toLocaleString('pt-BR')}</div>
+            <div style="text-align:right;font-family:var(--mono);color:var(--txt2-dark)">${fmtBRL(row.valor||0)}</div>
+            <div style="text-align:right;font-family:var(--mono);font-weight:700;color:#c4b5fd">${fmtBRL(tot)}</div>
+          </div>`;
+        }).join('')}
+      </div>
+      <div style="display:flex;justify-content:flex-end;align-items:center;padding:10px 14px;border-top:1px solid var(--brd-dark)">
+        <span style="font-size:11px;font-weight:700;color:var(--txt3-dark);text-transform:uppercase;letter-spacing:.07em;margin-right:12px">Total</span>
+        <span style="font-size:16px;font-weight:700;font-family:var(--mono);color:#a78bfa">${fmtBRL(c.total)}</span>
+      </div>
+    </div>`).join('');
 }
 
 // ─── Histórico ────────────────────────────────────────────────────
